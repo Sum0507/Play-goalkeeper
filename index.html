@@ -221,25 +221,90 @@
   }
   #beatResult.won { background: linear-gradient(135deg, #2be0a8, #049e73); color: #04291d; }
   #beatResult.lost { background: rgba(239,71,111,0.2); border: 1px solid rgba(239,71,111,0.4); color: #a3153c; }
+
+  /* ---- Language toggle, titles, power-ups ---- */
+  #langBtn {
+    position: fixed; top: 14px; right: 14px; z-index: 5;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    color: var(--ink); font-family: 'Rubik', sans-serif; font-weight: 700;
+    font-size: 0.85em; padding: 7px 14px; border-radius: 20px;
+    margin: 0; box-shadow: none; cursor: pointer;
+  }
+  .title-badge {
+    display: inline-block;
+    background: rgba(4,158,115,0.15);
+    border: 1px solid rgba(4,158,115,0.4);
+    color: #036148;
+    font-family: 'Rubik', sans-serif;
+    font-weight: 700; font-size: 0.85em;
+    padding: 5px 14px; border-radius: 20px; margin-top: 8px;
+  }
+  #titleUp {
+    display: inline-block; margin-top: 8px; font-weight: 700;
+    background: linear-gradient(135deg, #2be0a8, #049e73);
+    color: #04291d; padding: 6px 16px; border-radius: 20px; font-size: 0.95em;
+  }
+  #powerHud {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px; z-index: 5; pointer-events: none;
+  }
+  .power-chip {
+    background: rgba(10,14,26,0.7); color: #ffd166;
+    font-family: 'Rubik', sans-serif; font-weight: 700; font-size: 0.8em;
+    padding: 4px 10px; border-radius: 14px;
+  }
+
+  /* ---- Keeper selection ---- */
+  .keeper-label {
+    font-family: 'Rubik', sans-serif; font-weight: 700;
+    font-size: 0.85em; color: var(--ink); margin: 12px 0 6px;
+  }
+  #keeperRow {
+    display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;
+  }
+  .keeper-opt {
+    width: 52px; height: 62px;
+    border-radius: 12px;
+    border: 2px solid var(--glass-border);
+    background: rgba(255,255,255,0.5);
+    cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; padding: 4px;
+    margin: 0; box-shadow: none;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+  .keeper-opt:active { transform: scale(0.93); }
+  .keeper-opt.selected {
+    border-color: var(--amber);
+    background: rgba(255,183,3,0.2);
+    box-shadow: 0 0 0 2px rgba(255,183,3,0.3);
+  }
+  .keeper-opt .swatch {
+    width: 26px; height: 30px; border-radius: 6px;
+    border: 1px solid rgba(0,0,0,0.15);
+  }
+  .keeper-opt .k-name {
+    font-family: 'Rubik', sans-serif; font-weight: 700;
+    font-size: 0.62em; color: var(--ink); line-height: 1;
+  }
 </style>
 </head>
 <body>
 <div id="pitch-lines"></div>
 <canvas id="confetti-canvas"></canvas>
+<button id="langBtn">বাংলা</button>
 <div id="app">
 
   <div id="screenStart">
-    <h1>Shot Stopper</h1>
-    <p class="sub">An endless goalkeeper reflex game</p>
+    <h1 id="gameTitle">Shot Stopper</h1>
+    <p class="sub" id="gameSub">An endless goalkeeper reflex game</p>
     <div class="card">
-      <p class="rules">
-        <span class="rules-ball"></span> save a shot = +1 point<br>
-        <span class="rules-icon yellow"></span> yellow card = −1 life<br>
-        <span class="rules-icon red"></span> red card = sent off instantly!<br>
-        Lose 3 lives and the final whistle blows.
-      </p>
-      <div class="best-badge">🏆 Best: <span id="bestDisplayStart">0</span></div>
-      <div id="challengeBanner" class="hidden"></div><br>
+      <p class="rules" id="rulesText"></p>
+      <div class="best-badge">🏆 <span id="bestLabel">Best</span>: <span id="bestDisplayStart">0</span></div><br>
+      <span class="title-badge" id="playerTitle"></span>
+      <div id="challengeBanner" class="hidden"></div>
+      <div class="keeper-label" id="keeperLabel">Choose your keeper</div>
+      <div id="keeperRow"></div><br>
       <input id="nameInput" type="text" maxlength="16" placeholder="Your name" autocomplete="off"><br>
       <button id="startBtn">Kick Off</button>
     </div>
@@ -254,6 +319,7 @@
     </div>
     <div id="canvasWrap">
       <canvas id="gameCanvas" width="360" height="500"></canvas>
+      <div id="powerHud"></div>
       <div id="pausedBanner" class="hidden">Paused — tap to resume</div>
     </div>
   </div>
@@ -264,9 +330,10 @@
       <p id="endScore" style="font-size:1.3em; font-weight:700; margin:10px 0 2px;"></p>
       <p id="endCause" style="font-size:0.9em; color: var(--ink-dim); margin: 0 0 6px;"></p>
       <div id="newBest" class="hidden">🌟 New Best Score!</div>
+      <div id="titleUp" class="hidden"></div>
       <div id="beatResult" class="hidden"></div>
-      <div class="best-badge">🏆 Best: <span id="bestDisplayEnd">0</span></div>
-      <div class="lb-title">🏟️ Local League</div>
+      <div class="best-badge">🏆 <span id="bestLabelEnd">Best</span>: <span id="bestDisplayEnd">0</span></div>
+      <div class="lb-title" id="lbTitle">🏟️ Local League</div>
       <ol id="lbList"></ol>
       <p id="lbEmpty" class="hidden">Share a challenge link to start your league!</p>
       <p id="shareFeedback"></p>
@@ -317,7 +384,195 @@ try { nameInput.value = localStorage.getItem(NAME_KEY) || ''; } catch(e) {}
 
 function getPlayerName(){
   const raw = (nameInput.value || '').trim().slice(0, 16);
-  return raw || 'Keeper';
+  return raw || (lang === 'bn' ? 'কিপার' : 'Keeper');
+}
+
+/* ============================================================
+   LANGUAGE (EN / বাংলা) + ACHIEVEMENT TITLES
+   ============================================================ */
+const LANG_KEY = 'shotstopper_lang';
+let lang = 'en';
+try { lang = localStorage.getItem(LANG_KEY) || 'en'; } catch(e) {}
+
+const STR = {
+  en: {
+    sub: 'An endless goalkeeper reflex game',
+    rules: `<span class="rules-ball"></span> save a shot = +1 point<br>
+      <span style="color:#c98a00">✦ golden ball</span> = power-up!<br>
+      <span style="color:#e05500">🔥 rocket shot</span> = +3 points<br>
+      <span class="rules-icon yellow"></span> yellow card = −1 life<br>
+      <span class="rules-icon red"></span> red card = sent off instantly!`,
+    best: 'Best', start: 'Kick Off', again: 'Play Again',
+    challenge: 'Challenge a Friend 🔗',
+    namePh: 'Your name',
+    fullTime: 'Full Time', redCard: 'Red Card!',
+    saves: n => n + ' save' + (n===1?'':'s'),
+    causeRed: 'You caught a red card — the ref sent you off!',
+    causeLives: 'Three yellow cards — the final whistle blows.',
+    newBest: '🌟 New Best Score!',
+    league: '🏟️ Local League',
+    leagueEmpty: 'Share a challenge link to start your league!',
+    copied: '✓ Challenge link copied — send it to your friend!',
+    beatMsg: (n,s) => `🎉 You beat ${n}'s ${s}!`,
+    drawMsg: (n,s) => `🤝 A draw with ${n} — ${s} each!`,
+    lostMsg: (n,s) => `${n}'s ${s} still stands — try again!`,
+    challengeBanner: (n,s) => `⚔️ <strong>${n}</strong> challenges you! Beat <span class="ch-score">${s}</span> saves!`,
+    shareText: (n,s,link) => `🧤 I made ${s} save${s===1?'':'s'} in Shot Stopper! Think you can beat me? ${link}`,
+    paused: 'Paused — tap to resume',
+    titleUp: t => `🎖️ New title: ${t}!`,
+    powerGlove: 'WIDE GLOVES', powerShield: 'SHIELD',
+    floatShield: 'SHIELD!', floatGloves: 'WIDE GLOVES!', floatShieldSave: 'SHIELD SAVE!',
+    keeperLabel: 'Choose your keeper',
+  },
+  bn: {
+    sub: 'এক অন্তহীন গোলকিপার রিফ্লেক্স গেম',
+    rules: `<span class="rules-ball"></span> শট সেভ = +১ পয়েন্ট<br>
+      <span style="color:#c98a00">✦ সোনালি বল</span> = পাওয়ার-আপ!<br>
+      <span style="color:#e05500">🔥 রকেট শট</span> = +৩ পয়েন্ট<br>
+      <span class="rules-icon yellow"></span> হলুদ কার্ড = −১ লাইফ<br>
+      <span class="rules-icon red"></span> লাল কার্ড = সরাসরি বহিষ্কার!`,
+    best: 'সেরা', start: 'খেলা শুরু', again: 'আবার খেলুন',
+    challenge: 'বন্ধুকে চ্যালেঞ্জ করুন 🔗',
+    namePh: 'আপনার নাম',
+    fullTime: 'খেলা শেষ', redCard: 'লাল কার্ড!',
+    saves: n => toBn(n) + 'টি সেভ',
+    causeRed: 'লাল কার্ড ধরে ফেলেছেন — রেফারি আপনাকে বের করে দিলেন!',
+    causeLives: 'তিনটি হলুদ কার্ড — শেষ বাঁশি বেজে গেল।',
+    newBest: '🌟 নতুন সেরা স্কোর!',
+    league: '🏟️ লোকাল লিগ',
+    leagueEmpty: 'চ্যালেঞ্জ লিংক শেয়ার করে লিগ শুরু করুন!',
+    copied: '✓ চ্যালেঞ্জ লিংক কপি হয়েছে — বন্ধুকে পাঠান!',
+    beatMsg: (n,s) => `🎉 ${n}-এর ${toBn(s)} হারিয়ে দিয়েছেন!`,
+    drawMsg: (n,s) => `🤝 ${n}-এর সাথে ড্র — দুজনেরই ${toBn(s)}!`,
+    lostMsg: (n,s) => `${n}-এর ${toBn(s)} এখনো অটুট — আবার চেষ্টা করুন!`,
+    challengeBanner: (n,s) => `⚔️ <strong>${n}</strong> আপনাকে চ্যালেঞ্জ করেছে! <span class="ch-score">${toBn(s)}</span> সেভ হারান!`,
+    shareText: (n,s,link) => `🧤 Shot Stopper-এ আমি ${toBn(s)}টি সেভ করেছি! আমাকে হারাতে পারবে? ${link}`,
+    paused: 'বিরতি — চালু করতে ট্যাপ করুন',
+    titleUp: t => `🎖️ নতুন খেতাব: ${t}!`,
+    powerGlove: 'বড় গ্লাভস', powerShield: 'ঢাল',
+    floatShield: 'ঢাল!', floatGloves: 'বড় গ্লাভস!', floatShieldSave: 'ঢাল বাঁচালো!',
+    keeperLabel: 'আপনার কিপার বেছে নিন',
+  }
+};
+function L(){ return STR[lang]; }
+function toBn(n){
+  const d = {'0':'০','1':'১','2':'২','3':'৩','4':'৪','5':'৫','6':'৬','7':'৭','8':'৮','9':'৯'};
+  return String(n).replace(/[0-9]/g, c => d[c]);
+}
+
+// Achievement titles by best score (EN + BN pairs)
+const TITLES = [
+  { min: 0,   en: 'Bench Warmer',     bn: 'বেঞ্চ ওয়ার্মার' },
+  { min: 50,  en: 'Para Keeper',      bn: 'পাড়ার কিপার' },
+  { min: 120, en: 'Club Keeper',      bn: 'ক্লাব কিপার' },
+  { min: 220, en: 'Division Pro',     bn: 'ডিভিশন প্রো' },
+  { min: 350, en: 'National Keeper',  bn: 'জাতীয় কিপার' },
+  { min: 500, en: 'Golden Glove',     bn: 'গোল্ডেন গ্লাভ' },
+  { min: 700, en: 'Wall of Dhaka',    bn: 'ঢাকার দেয়াল' },
+];
+function getTitle(best){
+  let t = TITLES[0];
+  for (const cand of TITLES){ if (best >= cand.min) t = cand; }
+  return t;
+}
+function titleText(t){ return lang === 'bn' ? t.bn : t.en; }
+
+function applyLang(){
+  const s = L();
+  document.getElementById('gameSub').textContent = s.sub;
+  document.getElementById('rulesText').innerHTML = s.rules;
+  document.getElementById('bestLabel').textContent = s.best;
+  document.getElementById('bestLabelEnd').textContent = s.best;
+  document.getElementById('startBtn').textContent = s.start;
+  document.getElementById('replayBtn').textContent = s.again;
+  document.getElementById('shareBtn').textContent = s.challenge;
+  document.getElementById('lbTitle').textContent = s.league;
+  document.getElementById('lbEmpty').textContent = s.leagueEmpty;
+  document.getElementById('newBest').textContent = s.newBest;
+  document.getElementById('pausedBanner').textContent = s.paused;
+  nameInput.placeholder = s.namePh;
+  document.getElementById('keeperLabel').textContent = s.keeperLabel;
+  document.getElementById('playerTitle').textContent = '🎖️ ' + titleText(getTitle(highScore));
+  document.getElementById('langBtn').textContent = lang === 'en' ? 'বাংলা' : 'EN';
+  renderKeeperRow();
+  if (challenge){
+    document.getElementById('challengeBanner').innerHTML =
+      s.challengeBanner(escapeHTML(challenge.name), challenge.score);
+  }
+}
+document.getElementById('langBtn').addEventListener('click', () => {
+  lang = lang === 'en' ? 'bn' : 'en';
+  try { localStorage.setItem(LANG_KEY, lang); } catch(e) {}
+  applyLang();
+});
+
+/* ============================================================
+   KEEPER SELECTION — legendary keeper *styles* with iconic
+   jersey colors (no real names, so it's safe to publish)
+   ============================================================ */
+const KEEPER_KEY = 'shotstopper_keeper';
+const KEEPERS = [
+  {
+    id: 'wall',
+    en: 'The Wall', bn: 'দ্য ওয়াল',
+    jerseyTop: '#7cb342', jerseyBottom: '#33691e',   // classic German green
+    gloves: '#f4f6fb', cap: '#1a1a1a', legs: '#111'
+  },
+  {
+    id: 'muro',
+    en: 'El Muro', bn: 'এল মুরো',
+    jerseyTop: '#ffd54f', jerseyBottom: '#f9a825',   // Argentine gold kit
+    gloves: '#1a237e', cap: '#75aadb', legs: '#1a237e'
+  },
+  {
+    id: 'tiger',
+    en: 'Bengal Tiger', bn: 'বেঙ্গল টাইগার',
+    jerseyTop: '#e53935', jerseyBottom: '#8e0000',   // Bangladesh red on green
+    gloves: '#0a5c36', cap: '#0a5c36', legs: '#052e1b'
+  },
+  {
+    id: 'azzurro',
+    en: 'Azzurro', bn: 'আজ্জুরো',
+    jerseyTop: '#42a5f5', jerseyBottom: '#0d47a1',   // Italian azure
+    gloves: '#f4f6fb', cap: '#0d47a1', legs: '#0a1a3a'
+  },
+  {
+    id: 'classic',
+    en: 'Classic', bn: 'ক্লাসিক',
+    jerseyTop: '#2be0a8', jerseyBottom: '#049e73',   // original teal
+    gloves: '#f4f6fb', cap: '#ffb703', legs: '#0a2e22'
+  },
+];
+let keeperIdx = 4; // default: Classic
+try {
+  const saved = localStorage.getItem(KEEPER_KEY);
+  const found = KEEPERS.findIndex(k => k.id === saved);
+  if (found >= 0) keeperIdx = found;
+} catch(e) {}
+
+function currentKeeper(){ return KEEPERS[keeperIdx]; }
+
+function renderKeeperRow(){
+  const row = document.getElementById('keeperRow');
+  row.innerHTML = '';
+  KEEPERS.forEach((k, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'keeper-opt' + (i === keeperIdx ? ' selected' : '');
+    btn.type = 'button';
+    const sw = document.createElement('div');
+    sw.className = 'swatch';
+    sw.style.background = `linear-gradient(180deg, ${k.jerseyTop}, ${k.jerseyBottom})`;
+    const nm = document.createElement('div');
+    nm.className = 'k-name';
+    nm.textContent = lang === 'bn' ? k.bn : k.en;
+    btn.appendChild(sw); btn.appendChild(nm);
+    btn.addEventListener('click', () => {
+      keeperIdx = i;
+      try { localStorage.setItem(KEEPER_KEY, k.id); } catch(e) {}
+      renderKeeperRow();
+    });
+    row.appendChild(btn);
+  });
 }
 
 // ---- Local league storage ----
@@ -379,10 +634,7 @@ function readChallengeFromURL(){
 let challenge = readChallengeFromURL();
 if (challenge){
   addToLeague(challenge.name, challenge.score);
-  const banner = document.getElementById('challengeBanner');
-  banner.innerHTML = `⚔️ <strong>${escapeHTML(challenge.name)}</strong> challenges you! Beat <span class="ch-score">${challenge.score}</span> saves!`;
-  banner.classList.remove('hidden');
-  // Clean the hash so refreshing doesn't re-trigger, but keep challenge in memory
+  document.getElementById('challengeBanner').classList.remove('hidden');
   try { history.replaceState(null, '', location.pathname); } catch(e) {}
 }
 function escapeHTML(s){
@@ -390,6 +642,7 @@ function escapeHTML(s){
   d.textContent = s;
   return d.innerHTML;
 }
+applyLang();
 
 // ---- Render local league ----
 function renderLeague(myName){
@@ -426,14 +679,14 @@ document.getElementById('shareBtn').addEventListener('click', async () => {
   const mine = league.find(e => e.name.toLowerCase() === name.toLowerCase());
   const best = mine ? mine.score : 0;
   const link = makeChallengeLink(name, best);
-  const text = `🧤 I made ${best} save${best===1?'':'s'} in Shot Stopper! Think you can beat me? ${link}`;
+  const text = L().shareText(name, best, link);
   const feedback = document.getElementById('shareFeedback');
   if (navigator.share){
     try { await navigator.share({ text }); return; } catch(e) { /* user cancelled */ }
   }
   try {
     await navigator.clipboard.writeText(text);
-    feedback.textContent = '✓ Challenge link copied — send it to your friend!';
+    feedback.textContent = L().copied;
   } catch(e) {
     feedback.textContent = link; // last resort: show it
   }
@@ -448,6 +701,7 @@ ctx.scale(dpr, dpr);
 // ---- Game state ----
 let score = 0, lives = 3, running = false, paused = false;
 let plate = { x: GW/2 - 32, y: GH - 46, w: 64, h: 16, squash: 0 };
+const BASE_W = 64, WIDE_W = 100;
 let items = [];
 let particles = [];
 let floaters = [];
@@ -455,6 +709,9 @@ let spawnTimer = 0;
 let shake = 0;
 let animFrame;
 let redCardDeath = false;
+// Power-ups
+let gloveTimer = 0;   // frames of wide gloves remaining
+let shield = false;   // absorbs one yellow card
 
 /* ============================================================
    AUDIO ENGINE — layered procedural sounds designed to feel
@@ -900,11 +1157,92 @@ function drawRedCard(x, y, r, rot){
   ctx.restore();
 }
 
+function drawGoldBall(x, y, r, rot){
+  ctx.save();
+  ctx.translate(x, y);
+  // pulsing glow
+  ctx.shadowColor = '#ffd166';
+  ctx.shadowBlur = 14 + Math.sin(Date.now()/120)*5;
+  const grad = ctx.createRadialGradient(-r*0.3, -r*0.35, r*0.05, 0, 0, r);
+  grad.addColorStop(0, '#fff8dc');
+  grad.addColorStop(0.5, '#ffd166');
+  grad.addColorStop(1, '#e8a400');
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI*2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(140,90,0,0.5)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  // star mark
+  ctx.rotate(rot);
+  ctx.fillStyle = '#8a5a00';
+  ctx.beginPath();
+  for (let i=0;i<10;i++){
+    const a = (Math.PI/5)*i - Math.PI/2;
+    const rr = i%2===0 ? r*0.45 : r*0.2;
+    const px = Math.cos(a)*rr, py = Math.sin(a)*rr;
+    if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawRocketBall(x, y, r, rot, vx, vy){
+  ctx.save();
+  ctx.translate(x, y);
+  // flame behind (opposite of velocity)
+  const ang = Math.atan2(vy, vx);
+  ctx.save();
+  ctx.rotate(ang + Math.PI);
+  const flameLen = r*2.2;
+  const fgrad = ctx.createLinearGradient(0, 0, flameLen, 0);
+  fgrad.addColorStop(0, 'rgba(255,120,0,0.85)');
+  fgrad.addColorStop(0.5, 'rgba(255,200,60,0.5)');
+  fgrad.addColorStop(1, 'rgba(255,240,180,0)');
+  ctx.fillStyle = fgrad;
+  ctx.beginPath();
+  ctx.moveTo(r*0.4, -r*0.55);
+  ctx.quadraticCurveTo(flameLen*0.7, (Math.random()-0.5)*4, flameLen, 0);
+  ctx.quadraticCurveTo(flameLen*0.7, (Math.random()-0.5)*4, r*0.4, r*0.55);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  // fiery ball
+  ctx.rotate(rot);
+  const grad = ctx.createRadialGradient(-r*0.3, -r*0.3, r*0.05, 0, 0, r);
+  grad.addColorStop(0, '#fff3e0');
+  grad.addColorStop(0.5, '#ff9e40');
+  grad.addColorStop(1, '#d84315');
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI*2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(120,30,0,0.5)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  // pentagon patches, scorched
+  ctx.fillStyle = 'rgba(60,20,5,0.85)';
+  for (let i=0;i<5;i++){
+    const a = (Math.PI*2/5)*i - Math.PI/2;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a)*r*0.5, Math.sin(a)*r*0.5, r*0.2, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawTrail(item){
   if (!item.trail || item.trail.length < 2) return;
   ctx.save();
   ctx.globalAlpha = 0.15;
-  ctx.strokeStyle = item.redCard ? '#ff1744' : item.hazard ? '#ffe066' : '#ffffff';
+  ctx.strokeStyle = item.redCard ? '#ff1744'
+    : item.hazard ? '#ffe066'
+    : item.gold ? '#ffd166'
+    : item.rocket ? '#ff7043'
+    : '#ffffff';
   ctx.lineWidth = item.r * 0.8;
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -915,13 +1253,14 @@ function drawTrail(item){
 }
 
 function drawKeeper(x, y, w, h, squash){
+  const K = currentKeeper();
   ctx.save();
   ctx.translate(x + w/2, y + h/2);
   const sq = 1 + squash*0.35;
   ctx.scale(1/sq, sq);
   const jerseyGrad = ctx.createLinearGradient(0,-20,0,10);
-  jerseyGrad.addColorStop(0, '#2be0a8'); jerseyGrad.addColorStop(1, '#049e73');
-  ctx.strokeStyle = '#0a2e22'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  jerseyGrad.addColorStop(0, K.jerseyTop); jerseyGrad.addColorStop(1, K.jerseyBottom);
+  ctx.strokeStyle = K.legs; ctx.lineWidth = 5; ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(-6, 8); ctx.lineTo(-11, 20);
   ctx.moveTo(6, 8); ctx.lineTo(11, 20);
@@ -932,7 +1271,7 @@ function drawKeeper(x, y, w, h, squash){
   ctx.moveTo(-6, -6); ctx.lineTo(-armSpan, -14);
   ctx.moveTo(6, -6); ctx.lineTo(armSpan, -14);
   ctx.stroke();
-  ctx.fillStyle = '#f4f6fb'; ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1;
+  ctx.fillStyle = K.gloves; ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1;
   [-armSpan, armSpan].forEach(gx => {
     ctx.beginPath(); ctx.arc(gx, -14, 6, 0, Math.PI*2); ctx.fill(); ctx.stroke();
   });
@@ -943,8 +1282,20 @@ function drawKeeper(x, y, w, h, squash){
   ctx.fill();
   ctx.fillStyle = '#0e1a2b';
   ctx.beginPath(); ctx.arc(0, -24, 8, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#ffb703';
+  ctx.fillStyle = K.cap;
   ctx.beginPath(); ctx.arc(0, -27, 8, Math.PI*1.05, Math.PI*1.95); ctx.fill();
+
+  // Shield bubble
+  if (shield){
+    ctx.strokeStyle = 'rgba(43,224,168,0.7)';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([6, 5]);
+    ctx.lineDashOffset = -(Date.now()/40) % 11;
+    ctx.beginPath();
+    ctx.arc(0, -8, w/2 + 10, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   ctx.restore();
 }
 
@@ -979,8 +1330,12 @@ function spawnItem(){
   const roll = Math.random();
   const redChance = Math.min(0.02 + score * 0.003, 0.07);
   const yellowChance = 0.24;
+  const goldChance = 0.035;
+  const rocketChance = score >= 8 ? 0.05 : 0; // rockets appear once you're warmed up
   if (roll < redChance) type = 'red';
   else if (roll < redChance + yellowChance) type = 'yellow';
+  else if (roll < redChance + yellowChance + goldChance) type = 'gold';
+  else if (roll < redChance + yellowChance + goldChance + rocketChance) type = 'rocket';
 
   let x, y, vx, vy, curve = 0;
   const fromSide = Math.random() < profile.sideSpawnChance;
@@ -1011,8 +1366,15 @@ function spawnItem(){
     rot: 0, rotSpeed: (Math.random()-0.5)*0.15,
     hazard: type === 'yellow',
     redCard: type === 'red',
+    gold: type === 'gold',
+    rocket: type === 'rocket',
     trail: []
   });
+  // Rockets fly much faster
+  if (type === 'rocket'){
+    const it = items[items.length-1];
+    it.vx *= 1.7; it.vy *= 1.7;
+  }
 }
 
 function drawStadiumGlow(){
@@ -1026,10 +1388,21 @@ function drawStadiumGlow(){
 function resetGame(){
   score = 0; lives = 3; items = []; particles = []; floaters = [];
   spawnTimer = 0; shake = 0; redCardDeath = false;
+  gloveTimer = 0; shield = false;
+  plate.w = BASE_W;
   plate.x = GW/2 - plate.w/2; plate.squash = 0;
+  updatePowerHud();
   document.getElementById('score').textContent = score;
   document.getElementById('lives').textContent = '●●●';
   document.getElementById('bestLive').textContent = highScore;
+}
+
+function updatePowerHud(){
+  const hud = document.getElementById('powerHud');
+  let html = '';
+  if (gloveTimer > 0) html += `<span class="power-chip">🧤 ${L().powerGlove} ${Math.ceil(gloveTimer/60)}s</span>`;
+  if (shield) html += `<span class="power-chip">🛡️ ${L().powerShield}</span>`;
+  hud.innerHTML = html;
 }
 
 function loop(){
@@ -1048,6 +1421,19 @@ function loop(){
   const spawnRate = Math.max(46 - Math.floor(score*1.0), 20);
   if (spawnTimer > spawnRate){ spawnItem(); spawnTimer = 0; }
 
+  // Wide gloves countdown
+  if (gloveTimer > 0){
+    gloveTimer--;
+    const targetW = gloveTimer > 0 ? WIDE_W : BASE_W;
+    if (plate.w !== targetW){
+      const cx = plate.x + plate.w/2;
+      plate.w = targetW;
+      plate.x = Math.max(0, Math.min(GW - plate.w, cx - plate.w/2));
+    }
+    if (gloveTimer % 60 === 0) updatePowerHud();
+    if (gloveTimer === 0) updatePowerHud();
+  }
+
   for (let i = items.length - 1; i >= 0; i--){
     const it = items[i];
     it.vx += it.curve;
@@ -1064,6 +1450,8 @@ function loop(){
     drawTrail(it);
     if (it.redCard) drawRedCard(it.x, it.y, it.r, it.rot);
     else if (it.hazard) drawYellowCard(it.x, it.y, it.r, it.rot);
+    else if (it.gold) drawGoldBall(it.x, it.y, it.r, it.rot);
+    else if (it.rocket) drawRocketBall(it.x, it.y, it.r, it.rot, it.vx, it.vy);
     else drawBall(it.x, it.y, it.r, it.rot);
 
     const caught = it.y > plate.y - 8 && it.y < plate.y + 22 &&
@@ -1081,6 +1469,17 @@ function loop(){
         showRedCardOverlay();
         continue;
       } else if (it.hazard){
+        if (shield){
+          // Shield absorbs the yellow card
+          shield = false;
+          updatePowerHud();
+          playCatch();
+          plate.squash = 1;
+          spawnParticles(it.x, it.y, '43,224,168', 16);
+          spawnFloater(L().floatShieldSave, it.x, it.y - 20, '43,224,168');
+          items.splice(i,1);
+          continue;
+        }
         playHit();
         lives--;
         shake = 10;
@@ -1090,6 +1489,34 @@ function loop(){
         document.getElementById('lives').textContent = '●'.repeat(Math.max(lives,0)) + '○'.repeat(3-Math.max(lives,0));
         items.splice(i,1);
         if (lives <= 0){ endGame(); ctx.restore(); return; }
+        continue;
+      } else if (it.gold){
+        // Random power-up: wide gloves or shield
+        playMilestone();
+        plate.squash = 1;
+        spawnParticles(it.x, it.y, '255,209,102', 18);
+        if (shield || Math.random() < 0.5){
+          gloveTimer = 8 * 60; // 8 seconds
+          const cx = plate.x + plate.w/2;
+          plate.w = WIDE_W;
+          plate.x = Math.max(0, Math.min(GW - plate.w, cx - plate.w/2));
+          spawnFloater(L().floatGloves, it.x, it.y - 20, '255,209,102');
+        } else {
+          shield = true;
+          spawnFloater(L().floatShield, it.x, it.y - 20, '43,224,168');
+        }
+        updatePowerHud();
+        items.splice(i,1);
+        continue;
+      } else if (it.rocket){
+        playCatch();
+        score += 3;
+        plate.squash = 1;
+        shake = 5;
+        spawnParticles(it.x, it.y, '255,112,67', 16);
+        spawnFloater('+3 🔥', it.x, it.y - 20, '255,112,67');
+        document.getElementById('score').textContent = score;
+        items.splice(i,1);
         continue;
       } else {
         playCatch();
@@ -1157,15 +1584,27 @@ function endGame(){
   gameScreen.classList.add('hidden');
   endScreen.classList.remove('hidden');
 
+  const prevTitle = getTitle(highScore);
   const isNewBest = score > highScore;
   if (isNewBest){ highScore = score; setHighScore(highScore); }
-  document.getElementById('endTitle').textContent = redCardDeath ? 'Red Card!' : 'Full Time';
-  document.getElementById('endScore').textContent = score + ' save' + (score===1?'':'s');
-  document.getElementById('endCause').textContent = redCardDeath
-    ? 'You caught a red card — the ref sent you off!'
-    : 'Three yellow cards — the final whistle blows.';
+  const newTitle = getTitle(highScore);
+
+  document.getElementById('endTitle').textContent = redCardDeath ? L().redCard : L().fullTime;
+  document.getElementById('endScore').textContent = L().saves(score);
+  document.getElementById('endCause').textContent = redCardDeath ? L().causeRed : L().causeLives;
   document.getElementById('bestDisplayEnd').textContent = highScore;
   document.getElementById('bestDisplayStart').textContent = highScore;
+  document.getElementById('playerTitle').textContent = '🎖️ ' + titleText(newTitle);
+
+  // Title promotion?
+  const titleUpEl = document.getElementById('titleUp');
+  if (newTitle.min > prevTitle.min){
+    titleUpEl.textContent = L().titleUp(titleText(newTitle));
+    titleUpEl.classList.remove('hidden');
+  } else {
+    titleUpEl.classList.add('hidden');
+  }
+
   const newBestEl = document.getElementById('newBest');
   if (isNewBest){ newBestEl.classList.remove('hidden'); launchConfetti(true); }
   else { newBestEl.classList.add('hidden'); launchConfetti(false); }
@@ -1180,13 +1619,13 @@ function endGame(){
   const beatEl = document.getElementById('beatResult');
   if (challenge && challenge.name.toLowerCase() !== playerName.toLowerCase()){
     if (score > challenge.score){
-      beatEl.textContent = `🎉 You beat ${challenge.name}'s ${challenge.score}!`;
+      beatEl.textContent = L().beatMsg(challenge.name, challenge.score);
       beatEl.className = 'won';
     } else if (score === challenge.score){
-      beatEl.textContent = `🤝 A draw with ${challenge.name} — ${challenge.score} each!`;
+      beatEl.textContent = L().drawMsg(challenge.name, challenge.score);
       beatEl.className = 'won';
     } else {
-      beatEl.textContent = `${challenge.name}'s ${challenge.score} still stands — try again!`;
+      beatEl.textContent = L().lostMsg(challenge.name, challenge.score);
       beatEl.className = 'lost';
     }
     beatEl.classList.remove('hidden');
