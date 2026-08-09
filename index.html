@@ -1496,7 +1496,7 @@ function showRedCardOverlay(){
   }, 1400);
 }
 
-function endGame(){
+async function endGame(){
   running = false;
   cancelAnimationFrame(animFrame);
   stopCrowdNoise();
@@ -1530,11 +1530,14 @@ function endGame(){
   if (isNewBest){ newBestEl.classList.remove('hidden'); launchConfetti(true); }
   else { newBestEl.classList.add('hidden'); launchConfetti(false); }
 
-  // Update local league + cloud leaderboard, then show it
+  // Update local league, wait for the cloud save to actually land,
+  // THEN fetch/render — otherwise the leaderboard query can run
+  // before the insert finishes and your own score won't show up
+  // until the next round.
   const playerName = getPlayerName();
   addToLeague(playerName, score);
-  saveScoreToCloud(playerName, score);
-  renderLeague(playerName);
+  await saveScoreToCloud(playerName, score);
+  await renderLeague(playerName);
 }
 
 document.getElementById('startBtn').addEventListener('click', function(){
