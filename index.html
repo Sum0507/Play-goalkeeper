@@ -129,6 +129,7 @@
     background: linear-gradient(135deg, var(--amber-soft), var(--amber));
     padding: 6px 16px; border-radius: 20px; font-size: 0.95em;
   }
+  #newBest.hidden { display: none !important; }
   #pausedBanner {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
     background: rgba(10,14,26,0.85); color: #fff;
@@ -144,6 +145,7 @@
     font-family: 'Rubik', sans-serif; color: #fff;
     animation: redFlash 0.5s ease-out;
   }
+  #redCardOverlay.hidden { display: none !important; }
   #redCardOverlay .big-card {
     width: 80px; height: 110px;
     background: linear-gradient(135deg, #ef5350, #b71c1c);
@@ -161,7 +163,7 @@
     #redCardOverlay, #redCardOverlay .big-card { animation: none; }
   }
 
-  /* ---- Name input, challenge & leaderboard ---- */
+  /* ---- Name input & leaderboard ---- */
   #nameInput {
     font-family: 'Rubik', sans-serif;
     font-weight: 700; font-size: 1em; text-align: center;
@@ -172,17 +174,6 @@
   }
   #nameInput:focus { border-color: var(--amber); }
   #nameInput::placeholder { color: var(--ink-dim); font-weight: 500; }
-
-  #challengeBanner {
-    background: linear-gradient(90deg, rgba(255,183,3,0.25), rgba(251,133,0,0.18));
-    border: 1px solid rgba(251,133,0,0.5);
-    border-radius: 12px;
-    padding: 10px 14px;
-    margin-top: 12px;
-    font-size: 0.92em;
-    font-weight: 600;
-  }
-  #challengeBanner .ch-score { font-family: 'Rubik', sans-serif; font-weight: 900; color: #8a4b00; }
 
   .lb-title {
     font-family: 'Rubik', sans-serif; font-weight: 700;
@@ -207,21 +198,6 @@
   #lbList .lb-score { font-family: 'Rubik', sans-serif; font-weight: 700; }
   #lbEmpty { font-size: 0.85em; color: var(--ink-dim); margin: 4px 0 0; }
 
-  #shareBtn {
-    background: rgba(255,255,255,0.6);
-    border: 1px solid var(--glass-border);
-    color: var(--ink);
-    box-shadow: none;
-    margin-left: 8px;
-  }
-  #shareFeedback { font-size: 0.85em; color: #049e73; font-weight: 600; margin: 6px 0 0; min-height: 1.2em; }
-  #beatResult {
-    display: inline-block; margin-top: 8px; font-weight: 700;
-    padding: 6px 16px; border-radius: 20px; font-size: 0.95em;
-  }
-  #beatResult.won { background: linear-gradient(135deg, #2be0a8, #049e73); color: #04291d; }
-  #beatResult.lost { background: rgba(239,71,111,0.2); border: 1px solid rgba(239,71,111,0.4); color: #a3153c; }
-
   /* ---- Language toggle, titles, power-ups ---- */
   #langBtn {
     position: fixed; top: 14px; right: 14px; z-index: 5;
@@ -244,6 +220,7 @@
     background: linear-gradient(135deg, #2be0a8, #049e73);
     color: #04291d; padding: 6px 16px; border-radius: 20px; font-size: 0.95em;
   }
+  #titleUp.hidden { display: none !important; }
   #powerHud {
     position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
     display: flex; gap: 8px; z-index: 5; pointer-events: none;
@@ -302,7 +279,6 @@
       <p class="rules" id="rulesText"></p>
       <div class="best-badge">🏆 <span id="bestLabel">Best</span>: <span id="bestDisplayStart">0</span></div><br>
       <span class="title-badge" id="playerTitle"></span>
-      <div id="challengeBanner" class="hidden"></div>
       <div class="keeper-label" id="keeperLabel">Choose your keeper</div>
       <div id="keeperRow"></div><br>
       <input id="nameInput" type="text" maxlength="16" placeholder="Your name" autocomplete="off"><br>
@@ -331,13 +307,11 @@
       <p id="endCause" style="font-size:0.9em; color: var(--ink-dim); margin: 0 0 6px;"></p>
       <div id="newBest" class="hidden">🌟 New Best Score!</div>
       <div id="titleUp" class="hidden"></div>
-      <div id="beatResult" class="hidden"></div>
       <div class="best-badge">🏆 <span id="bestLabelEnd">Best</span>: <span id="bestDisplayEnd">0</span></div>
       <div class="lb-title" id="lbTitle">🏟️ Local League</div>
       <ol id="lbList"></ol>
-      <p id="lbEmpty" class="hidden">Share a challenge link to start your league!</p>
-      <p id="shareFeedback"></p>
-      <button id="replayBtn">Play Again</button><button id="shareBtn">Challenge a Friend 🔗</button>
+      <p id="lbEmpty" class="hidden">Play a round to start your league!</p>
+      <button id="replayBtn">Play Again</button>
     </div>
   </div>
 
@@ -349,7 +323,51 @@
   <div class="text">Red Card!</div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
+/* ============================================================
+   SUPABASE SETUP — fill these in with your own project's values
+   (Project Settings → API in your Supabase dashboard).
+   The anon/public key is SAFE to expose in client-side code —
+   it's designed for that, as long as your table's Row Level
+   Security policies only allow what you intend (insert + select
+   here, nothing else).
+   ============================================================ */
+const SUPABASE_URL = 'https://xklelzwcqayrygvayehq.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_6-xVjZ2YLwNGJsSCnbJDxw_Ox-tRbiz';
+let supabaseClient = null;
+try {
+  if (SUPABASE_URL !== 'YOUR_SUPABASE_PROJECT_URL' && window.supabase){
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+} catch(e) { supabaseClient = null; }
+
+/* Save a score to the shared cloud leaderboard. Fire-and-forget:
+   never blocks or breaks gameplay if it fails (offline, not yet
+   configured, etc). Local league (localStorage) always still works
+   as a fallback. */
+async function saveScoreToCloud(name, score){
+  if (!supabaseClient || score <= 0) return;
+  try {
+    await supabaseClient.from('leaderboard').insert({ name: name.slice(0,16), score });
+  } catch(e) { /* silent fail — local league still has it */ }
+}
+
+/* Fetch the global top scores. Returns null on any failure so the
+   caller can fall back to the local league instead. */
+async function fetchCloudLeaderboard(limit){
+  if (!supabaseClient) return null;
+  try {
+    const { data, error } = await supabaseClient
+      .from('leaderboard')
+      .select('name, score')
+      .order('score', { ascending: false })
+      .limit(limit || 10);
+    if (error) return null;
+    return data;
+  } catch(e) { return null; }
+}
+
 const GW = 360, GH = 500;
 const startScreen = document.getElementById('screenStart');
 const gameScreen = document.getElementById('screenGame');
@@ -368,13 +386,11 @@ let highScore = getHighScore();
 document.getElementById('bestDisplayStart').textContent = highScore;
 
 /* ============================================================
-   NO-ACCOUNT SCORE SHARING
-   - "Local League": a leaderboard stored in this browser.
-   - "Challenge links": your name + score are encoded into the
-     URL hash. When a friend opens your link, their game reads
-     the score from the URL, adds you to THEIR local league,
-     and shows a "beat Samira's 34!" banner. The URL itself
-     carries the data — no server, no accounts.
+   LEADERBOARD
+   - Tries the shared Supabase leaderboard first (global, everyone
+     who's played sees the same rankings).
+   - Falls back to a local-only leaderboard stored in this browser
+     if the cloud isn't reachable or configured.
    ============================================================ */
 const NAME_KEY = 'shotstopper_player_name';
 const LEAGUE_KEY = 'shotstopper_league_v1';
@@ -403,7 +419,6 @@ const STR = {
       <span class="rules-icon yellow"></span> yellow card = −1 life<br>
       <span class="rules-icon red"></span> red card = sent off instantly!`,
     best: 'Best', start: 'Kick Off', again: 'Play Again',
-    challenge: 'Challenge a Friend 🔗',
     namePh: 'Your name',
     fullTime: 'Full Time', redCard: 'Red Card!',
     saves: n => n + ' save' + (n===1?'':'s'),
@@ -411,17 +426,12 @@ const STR = {
     causeLives: 'Three yellow cards — the final whistle blows.',
     newBest: '🌟 New Best Score!',
     league: '🏟️ Local League',
-    leagueEmpty: 'Share a challenge link to start your league!',
-    copied: '✓ Challenge link copied — send it to your friend!',
-    beatMsg: (n,s) => `🎉 You beat ${n}'s ${s}!`,
-    drawMsg: (n,s) => `🤝 A draw with ${n} — ${s} each!`,
-    lostMsg: (n,s) => `${n}'s ${s} still stands — try again!`,
-    challengeBanner: (n,s) => `⚔️ <strong>${n}</strong> challenges you! Beat <span class="ch-score">${s}</span> saves!`,
-    shareText: (n,s,link) => `🧤 I made ${s} save${s===1?'':'s'} in Shot Stopper! Think you can beat me? ${link}`,
+    leagueGlobal: '🌍 Global Leaderboard',
+    leagueEmpty: 'Play a round to start your league!',
     paused: 'Paused — tap to resume',
     titleUp: t => `🎖️ New title: ${t}!`,
-    powerGlove: 'WIDE GLOVES', powerShield: 'SHIELD',
-    floatShield: 'SHIELD!', floatGloves: 'WIDE GLOVES!', floatShieldSave: 'SHIELD SAVE!',
+    powerShield: 'SHIELD',
+    floatShield: 'SHIELD!', floatShieldSave: 'SHIELD SAVE!',
     keeperLabel: 'Choose your keeper',
   },
   bn: {
@@ -432,7 +442,6 @@ const STR = {
       <span class="rules-icon yellow"></span> হলুদ কার্ড = −১ লাইফ<br>
       <span class="rules-icon red"></span> লাল কার্ড = সরাসরি বহিষ্কার!`,
     best: 'সেরা', start: 'খেলা শুরু', again: 'আবার খেলুন',
-    challenge: 'বন্ধুকে চ্যালেঞ্জ করুন 🔗',
     namePh: 'আপনার নাম',
     fullTime: 'খেলা শেষ', redCard: 'লাল কার্ড!',
     saves: n => toBn(n) + 'টি সেভ',
@@ -440,17 +449,12 @@ const STR = {
     causeLives: 'তিনটি হলুদ কার্ড — শেষ বাঁশি বেজে গেল।',
     newBest: '🌟 নতুন সেরা স্কোর!',
     league: '🏟️ লোকাল লিগ',
-    leagueEmpty: 'চ্যালেঞ্জ লিংক শেয়ার করে লিগ শুরু করুন!',
-    copied: '✓ চ্যালেঞ্জ লিংক কপি হয়েছে — বন্ধুকে পাঠান!',
-    beatMsg: (n,s) => `🎉 ${n}-এর ${toBn(s)} হারিয়ে দিয়েছেন!`,
-    drawMsg: (n,s) => `🤝 ${n}-এর সাথে ড্র — দুজনেরই ${toBn(s)}!`,
-    lostMsg: (n,s) => `${n}-এর ${toBn(s)} এখনো অটুট — আবার চেষ্টা করুন!`,
-    challengeBanner: (n,s) => `⚔️ <strong>${n}</strong> আপনাকে চ্যালেঞ্জ করেছে! <span class="ch-score">${toBn(s)}</span> সেভ হারান!`,
-    shareText: (n,s,link) => `🧤 Shot Stopper-এ আমি ${toBn(s)}টি সেভ করেছি! আমাকে হারাতে পারবে? ${link}`,
+    leagueGlobal: '🌍 গ্লোবাল লিডারবোর্ড',
+    leagueEmpty: 'একটি রাউন্ড খেলে লিগ শুরু করুন!',
     paused: 'বিরতি — চালু করতে ট্যাপ করুন',
     titleUp: t => `🎖️ নতুন খেতাব: ${t}!`,
-    powerGlove: 'বড় গ্লাভস', powerShield: 'ঢাল',
-    floatShield: 'ঢাল!', floatGloves: 'বড় গ্লাভস!', floatShieldSave: 'ঢাল বাঁচালো!',
+    powerShield: 'ঢাল',
+    floatShield: 'ঢাল!', floatShieldSave: 'ঢাল বাঁচালো!',
     keeperLabel: 'আপনার কিপার বেছে নিন',
   }
 };
@@ -485,7 +489,6 @@ function applyLang(){
   document.getElementById('bestLabelEnd').textContent = s.best;
   document.getElementById('startBtn').textContent = s.start;
   document.getElementById('replayBtn').textContent = s.again;
-  document.getElementById('shareBtn').textContent = s.challenge;
   document.getElementById('lbTitle').textContent = s.league;
   document.getElementById('lbEmpty').textContent = s.leagueEmpty;
   document.getElementById('newBest').textContent = s.newBest;
@@ -495,10 +498,6 @@ function applyLang(){
   document.getElementById('playerTitle').textContent = '🎖️ ' + titleText(getTitle(highScore));
   document.getElementById('langBtn').textContent = lang === 'en' ? 'বাংলা' : 'EN';
   renderKeeperRow();
-  if (challenge){
-    document.getElementById('challengeBanner').innerHTML =
-      s.challengeBanner(escapeHTML(challenge.name), challenge.score);
-  }
 }
 document.getElementById('langBtn').addEventListener('click', () => {
   lang = lang === 'en' ? 'bn' : 'en';
@@ -597,65 +596,29 @@ function addToLeague(name, score){
   saveLeague(league.slice(0, 20));
 }
 
-// ---- Challenge link encoding ----
-// Format: #c=base64url("name|score|checksum")
-// The checksum is a tiny honesty seatbelt (stops casual URL editing,
-// not determined cheaters — that needs a real backend).
-function checksum(name, score){
-  let h = 7;
-  const s = name + '|' + score;
-  for (let i=0;i<s.length;i++){ h = (h * 31 + s.charCodeAt(i)) % 9973; }
-  return h;
-}
-function makeChallengeLink(name, score){
-  const payload = `${name}|${score}|${checksum(name, score)}`;
-  const encoded = btoa(unescape(encodeURIComponent(payload)))
-    .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-  return location.origin + location.pathname + '#c=' + encoded;
-}
-function readChallengeFromURL(){
-  const m = location.hash.match(/#c=([A-Za-z0-9_-]+)/);
-  if (!m) return null;
-  try {
-    const pad = m[1].replace(/-/g,'+').replace(/_/g,'/');
-    const payload = decodeURIComponent(escape(atob(pad)));
-    const parts = payload.split('|');
-    if (parts.length !== 3) return null;
-    const name = parts[0].slice(0,16);
-    const score = parseInt(parts[1], 10);
-    const check = parseInt(parts[2], 10);
-    if (!name || !Number.isFinite(score) || score < 0 || score > 9999) return null;
-    if (checksum(name, score) !== check) return null;
-    return { name, score };
-  } catch(e) { return null; }
-}
-
-// ---- On load: absorb any challenge from the URL ----
-let challenge = readChallengeFromURL();
-if (challenge){
-  addToLeague(challenge.name, challenge.score);
-  document.getElementById('challengeBanner').classList.remove('hidden');
-  try { history.replaceState(null, '', location.pathname); } catch(e) {}
-}
-function escapeHTML(s){
-  const d = document.createElement('div');
-  d.textContent = s;
-  return d.innerHTML;
-}
 applyLang();
 
 // ---- Render local league ----
-function renderLeague(myName){
+async function renderLeague(myName){
   const list = document.getElementById('lbList');
   const empty = document.getElementById('lbEmpty');
+  const titleEl = document.getElementById('lbTitle');
+
+  let rows = await fetchCloudLeaderboard(10);
+  let isGlobal = true;
+  if (!rows){
+    rows = getLeague().slice(0, 10);
+    isGlobal = false;
+  }
+  if (titleEl) titleEl.textContent = isGlobal ? (L().leagueGlobal || L().league) : L().league;
+
   list.innerHTML = '';
-  const league = getLeague();
-  if (!league.length){
+  if (!rows.length){
     empty.classList.remove('hidden');
     return;
   }
   empty.classList.add('hidden');
-  league.slice(0, 10).forEach((row, i) => {
+  rows.forEach((row, i) => {
     const li = document.createElement('li');
     if (row.name.toLowerCase() === myName.toLowerCase()) li.classList.add('me');
     const rank = document.createElement('span');
@@ -673,26 +636,6 @@ function renderLeague(myName){
 }
 
 // ---- Share button ----
-document.getElementById('shareBtn').addEventListener('click', async () => {
-  const name = getPlayerName();
-  const league = getLeague();
-  const mine = league.find(e => e.name.toLowerCase() === name.toLowerCase());
-  const best = mine ? mine.score : 0;
-  const link = makeChallengeLink(name, best);
-  const text = L().shareText(name, best, link);
-  const feedback = document.getElementById('shareFeedback');
-  if (navigator.share){
-    try { await navigator.share({ text }); return; } catch(e) { /* user cancelled */ }
-  }
-  try {
-    await navigator.clipboard.writeText(text);
-    feedback.textContent = L().copied;
-  } catch(e) {
-    feedback.textContent = link; // last resort: show it
-  }
-  setTimeout(() => { feedback.textContent = ''; }, 4000);
-});
-
 const dpr = window.devicePixelRatio || 1;
 canvas.width = GW * dpr;
 canvas.height = GH * dpr;
@@ -701,7 +644,7 @@ ctx.scale(dpr, dpr);
 // ---- Game state ----
 let score = 0, lives = 3, running = false, paused = false;
 let plate = { x: GW/2 - 32, y: GH - 46, w: 64, h: 16, squash: 0 };
-const BASE_W = 64, WIDE_W = 100;
+const BASE_W = 64;
 let items = [];
 let particles = [];
 let floaters = [];
@@ -709,8 +652,7 @@ let spawnTimer = 0;
 let shake = 0;
 let animFrame;
 let redCardDeath = false;
-// Power-ups
-let gloveTimer = 0;   // frames of wide gloves remaining
+// Power-up
 let shield = false;   // absorbs one yellow card
 
 /* ============================================================
@@ -1387,11 +1329,12 @@ function drawStadiumGlow(){
 // ---- Game logic ----
 function resetGame(){
   score = 0; lives = 3; items = []; particles = []; floaters = [];
-  spawnTimer = 0; shake = 0; redCardDeath = false;
-  gloveTimer = 0; shield = false;
+  spawnTimer = 0; shake = 0; redCardDeath = false; paused = false;
+  shield = false;
   plate.w = BASE_W;
   plate.x = GW/2 - plate.w/2; plate.squash = 0;
   updatePowerHud();
+  document.getElementById('pausedBanner').classList.add('hidden');
   document.getElementById('score').textContent = score;
   document.getElementById('lives').textContent = '●●●';
   document.getElementById('bestLive').textContent = highScore;
@@ -1400,7 +1343,6 @@ function resetGame(){
 function updatePowerHud(){
   const hud = document.getElementById('powerHud');
   let html = '';
-  if (gloveTimer > 0) html += `<span class="power-chip">🧤 ${L().powerGlove} ${Math.ceil(gloveTimer/60)}s</span>`;
   if (shield) html += `<span class="power-chip">🛡️ ${L().powerShield}</span>`;
   hud.innerHTML = html;
 }
@@ -1420,19 +1362,6 @@ function loop(){
   spawnTimer++;
   const spawnRate = Math.max(46 - Math.floor(score*1.0), 20);
   if (spawnTimer > spawnRate){ spawnItem(); spawnTimer = 0; }
-
-  // Wide gloves countdown
-  if (gloveTimer > 0){
-    gloveTimer--;
-    const targetW = gloveTimer > 0 ? WIDE_W : BASE_W;
-    if (plate.w !== targetW){
-      const cx = plate.x + plate.w/2;
-      plate.w = targetW;
-      plate.x = Math.max(0, Math.min(GW - plate.w, cx - plate.w/2));
-    }
-    if (gloveTimer % 60 === 0) updatePowerHud();
-    if (gloveTimer === 0) updatePowerHud();
-  }
 
   for (let i = items.length - 1; i >= 0; i--){
     const it = items[i];
@@ -1491,20 +1420,12 @@ function loop(){
         if (lives <= 0){ endGame(); ctx.restore(); return; }
         continue;
       } else if (it.gold){
-        // Random power-up: wide gloves or shield
+        // Power-up: shield (absorbs one yellow card)
         playMilestone();
         plate.squash = 1;
         spawnParticles(it.x, it.y, '255,209,102', 18);
-        if (shield || Math.random() < 0.5){
-          gloveTimer = 8 * 60; // 8 seconds
-          const cx = plate.x + plate.w/2;
-          plate.w = WIDE_W;
-          plate.x = Math.max(0, Math.min(GW - plate.w, cx - plate.w/2));
-          spawnFloater(L().floatGloves, it.x, it.y - 20, '255,209,102');
-        } else {
-          shield = true;
-          spawnFloater(L().floatShield, it.x, it.y - 20, '43,224,168');
-        }
+        shield = true;
+        spawnFloater(L().floatShield, it.x, it.y - 20, '43,224,168');
         updatePowerHud();
         items.splice(i,1);
         continue;
@@ -1609,29 +1530,11 @@ function endGame(){
   if (isNewBest){ newBestEl.classList.remove('hidden'); launchConfetti(true); }
   else { newBestEl.classList.add('hidden'); launchConfetti(false); }
 
-  // Update local league + show it
+  // Update local league + cloud leaderboard, then show it
   const playerName = getPlayerName();
   addToLeague(playerName, score);
+  saveScoreToCloud(playerName, score);
   renderLeague(playerName);
-  document.getElementById('shareFeedback').textContent = '';
-
-  // If they came from a challenge link, tell them how they did
-  const beatEl = document.getElementById('beatResult');
-  if (challenge && challenge.name.toLowerCase() !== playerName.toLowerCase()){
-    if (score > challenge.score){
-      beatEl.textContent = L().beatMsg(challenge.name, challenge.score);
-      beatEl.className = 'won';
-    } else if (score === challenge.score){
-      beatEl.textContent = L().drawMsg(challenge.name, challenge.score);
-      beatEl.className = 'won';
-    } else {
-      beatEl.textContent = L().lostMsg(challenge.name, challenge.score);
-      beatEl.className = 'lost';
-    }
-    beatEl.classList.remove('hidden');
-  } else {
-    beatEl.classList.add('hidden');
-  }
 }
 
 document.getElementById('startBtn').addEventListener('click', function(){
